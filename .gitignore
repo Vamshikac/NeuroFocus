@@ -22,3 +22,20 @@ captured_frame.jpg
 eeg_dev/dataset/
 *.edf
 *.set
+
+# EEG datasets
+eeg_dev/ADHD_part*/
+eeg_dev/Control_part*/
+eeg_dev/*.zip
+
+# Generated EEG data
+eeg_dev/*.npy
+
+# Trained ML models
+eeg_dev/*.pkl
+
+# Raw EEG recordings
+/eeg_dev/ADHD_part1/
+/eeg_dev/ADHD_part2/
+/eeg_dev/Control_part1/
+/eeg_dev/Control_part2/

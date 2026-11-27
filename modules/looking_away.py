@@ -1,8 +1,8 @@
+import time
 
 import cv2
 import mediapipe as mp
 import numpy as np
-import time
 
 mp_face_mesh = mp.solutions.face_mesh
 
@@ -38,21 +38,18 @@ YAW_LIMIT = 20
 PITCH_LIMIT = 15
 
 while camera.isOpened():
-
     success, frame = camera.read()
 
     if not success:
         break
 
     frame = cv2.flip(frame, 1)
-
     height, width, _ = frame.shape
 
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     results = face_mesh.process(rgb)
 
     if results.multi_face_landmarks:
-
         face = results.multi_face_landmarks[0]
         image_points = []
 
@@ -76,7 +73,7 @@ while camera.isOpened():
 
         distortion = np.zeros((4, 1))
 
-        success, rotation_vector, translation_vector = cv2.solvePnP(
+        success, rotation_vector, _ = cv2.solvePnP(
             model_points,
             image_points,
             camera_matrix,
@@ -85,24 +82,25 @@ while camera.isOpened():
         )
 
         if success:
-
             rotation_matrix, _ = cv2.Rodrigues(rotation_vector)
-            angles = cv2.RQDecomp3x3(rotation_matrix)[0]
-
-            pitch, yaw, roll = angles
-            current = np.array([pitch, yaw, roll])
 
             if calibrating:
-                samples.append(current)
+                samples.append(rotation_matrix)
 
                 if len(samples) >= sample_count:
-                    baseline = np.mean(samples, axis=0)
+                    average_rotation = np.mean(samples, axis=0)
+
+                    # Convert the average back to a valid rotation matrix.
+                    u, _, vt = np.linalg.svd(average_rotation)
+                    correction = np.eye(3)
+                    correction[2, 2] = np.linalg.det(u @ vt)
+                    baseline = u @ correction @ vt
+
                     calibrating = False
                     samples = []
                     away_start = None
 
             if baseline is None:
-
                 message = "Calibrating..." if calibrating else "Press C to calibrate"
 
                 cv2.putText(
@@ -119,11 +117,10 @@ while camera.isOpened():
                     )
 
             else:
-
-                relative = current - baseline
-
-                pitch_change = relative[0]
-                yaw_change = relative[1]
+                relative_rotation = rotation_matrix @ baseline.T
+                pitch_change, yaw_change, _ = cv2.RQDecomp3x3(
+                    relative_rotation
+                )[0]
 
                 looking_away = (
                     abs(yaw_change) > YAW_LIMIT or
@@ -131,7 +128,6 @@ while camera.isOpened():
                 )
 
                 if looking_away:
-
                     if away_start is None:
                         away_start = time.time()
 
@@ -151,41 +147,37 @@ while camera.isOpened():
 
                 cv2.putText(
                     frame, status, (30, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.8,
-                    color, 2
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2
                 )
 
                 cv2.putText(
-                    frame, f"Yaw: {yaw_change:.2f}",
-                    (30, 80), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.6, (255, 255, 255), 2
+                    frame, f"Yaw: {yaw_change:.2f}", (30, 80),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2
                 )
 
                 cv2.putText(
-                    frame, f"Pitch: {pitch_change:.2f}",
-                    (30, 115), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.6, (255, 255, 255), 2
+                    frame, f"Pitch: {pitch_change:.2f}", (30, 115),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2
                 )
 
     else:
         away_start = None
         cv2.putText(
             frame, "NO FACE DETECTED", (30, 40),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.7,
-            (0, 0, 255), 2
+            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2
         )
 
     cv2.imshow("Looking Away Detection", frame)
 
     key = cv2.waitKey(1) & 0xFF
 
-    if key == ord('c') and not calibrating:
+    if key == ord("c") and not calibrating:
         baseline = None
         samples = []
         calibrating = True
         away_start = None
 
-    elif key == ord('q'):
+    elif key == ord("q"):
         break
 
 camera.release()
