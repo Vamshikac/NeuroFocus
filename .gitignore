@@ -39,3 +39,10 @@ eeg_dev/*.pkl
 /eeg_dev/ADHD_part2/
 /eeg_dev/Control_part1/
 /eeg_dev/Control_part2/
+
+# Generated EEG arrays and trained model
+/eeg_dev/*.npy
+/eeg_dev/neurofocus_eeg_model.pkl
+
+# Local game and webcam session logs
+/last_train_logs/
