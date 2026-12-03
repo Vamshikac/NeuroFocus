@@ -58,15 +58,20 @@ def extract_features(file_path):
                 psd[mask],
                 freqs[mask]
             )
-
+        
+        total_power = band_power(1, 40)
         theta = band_power(4, 8)
         alpha = band_power(8, 13)
         beta = band_power(13, 30)
 
         tbr = theta / beta if beta > 0 else 0
 
+        relative_theta = theta / total_power if total_power > 0 else 0
+        relative_alpha = alpha / total_power if total_power > 0 else 0
+        relative_beta = beta / total_power if total_power > 0 else 0
+
         all_features.extend([
-            theta, alpha, beta, tbr
+            relative_theta, relative_alpha, relative_beta, tbr
         ])
 
     return all_features
@@ -93,6 +98,9 @@ for folder_name, label in folders.items():
 # Convert lists to NumPy arrays
 X = np.array(X)
 y = np.array(y)
+
+np.save(BASE_DIR / "X_rel.npy", X)
+np.save(BASE_DIR / "y_labels.npy", y)       # <-- add here
 
 print("Dataset prepared successfully!")
 print("X shape:", X.shape)
